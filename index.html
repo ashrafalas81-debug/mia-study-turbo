@@ -563,11 +563,30 @@ STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (nev
     });
   }
 
-  async function fetchWithTimeout(url, options, timeoutMs = 35000) {
+  async function fetchWithTimeout(url, options, timeoutMs = 120000) {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeoutMs);
     try { return await fetch(url, { ...options, signal: controller.signal }); }
     finally { clearTimeout(id); }
+  }
+
+  async function fetchWithRetry(url, options, timeoutMs = 120000) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetchWithTimeout(url, options, timeoutMs);
+        if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          continue;
+        }
+        return res;
+      } catch (err) {
+        if (attempt === 0 && err.name === 'AbortError') {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          continue;
+        }
+        throw err;
+      }
+    }
   }
 
   // Multi-provider Round-Robin (Google Key1 + Google Paid Key2 + OpenRouter)
@@ -602,7 +621,7 @@ STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (nev
           parts.push({ text: userText });
 
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.model)}:generateContent?key=${encodeURIComponent(route.key)}`;
-          const res = await fetchWithTimeout(url, {
+          const res = await fetchWithRetry(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -610,7 +629,7 @@ STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (nev
               contents: [{ role: 'user', parts }],
               generationConfig: { temperature, maxOutputTokens: maxTokens }
             })
-          }, 38000);
+          }, 120000);
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
           text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
@@ -622,7 +641,7 @@ STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (nev
           if (audioB64) {
             content.unshift({ type: 'input_audio', input_audio: { data: audioB64, format: audioFormat } });
           }
-          const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+          const res = await fetchWithRetry('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -639,7 +658,7 @@ STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (nev
                 { role: 'user', content }
               ]
             })
-          }, 38000);
+          }, 120000);
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
           text = (data.choices?.[0]?.message?.content || '').trim();
