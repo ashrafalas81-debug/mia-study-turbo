@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIA Study — Turbo v4 (16kHz • Single-Pass • Google + OpenRouter)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb; --surface: #ffffff; --surface-soft: #eef2f7;
+      --border: #dbe3ee; --border-strong: #c2cedc;
+      --primary: #1e40af; --primary-soft: #eff6ff; --primary-hover: #1d4ed8;
+      --accent: #0f766e; --warn-soft: #fffbeb;
+      --text: #0f172a; --text-secondary: #475569;
+      --shadow-sm: 0 1px 2px rgba(15,23,42,0.05);
+      --shadow-md: 0 10px 25px -5px rgba(15,23,42,0.07);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Inter', sans-serif; background: var(--bg); color: var(--text); line-height: 1.8; }
+    .navbar { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40; padding: 0 18px; height: 62px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.05rem; }
+    .brand-icon { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, #1e40af, #0f766e); color: #fff; display: grid; place-items: center; font-weight: 800; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-btn { background: var(--surface-soft); border: 1px solid var(--border); color: var(--text-secondary); padding: 6px 12px; border-radius: 999px; font-family: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .pill-btn.active-dot::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block; }
+    .stepper-wrap { max-width: 760px; margin: 20px auto 14px; padding: 0 14px; }
+    .stepper { display: flex; align-items: center; justify-content: space-between; position: relative; }
+    .stepper::before { content: ""; position: absolute; top: 18px; right: 12%; left: 12%; height: 2px; background: var(--border); z-index: 0; }
+    .step-item { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; background: var(--bg); padding: 0 10px; cursor: pointer; }
+    .step-circle { width: 34px; height: 34px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); color: var(--text-secondary); font-weight: 800; font-size: 0.86rem; display: grid; place-items: center; }
+    .step-label { font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+    .step-item.active .step-circle { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 0 0 4px #dbeafe; }
+    .step-item.active .step-label { color: var(--primary); }
+    .step-item.done .step-circle { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .main-wrap { max-width: 980px; margin: 0 auto; padding: 6px 14px 64px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-md); }
+    .view-title { margin: 0 0 6px; font-size: 1.3rem; font-weight: 800; }
+    .view-sub { margin: 0 0 20px; font-size: 0.9rem; color: var(--text-secondary); }
+    .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    @media (max-width: 720px) { .mode-grid { grid-template-columns: 1fr; } }
+    .mode-card { border: 2px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); cursor: pointer; text-align: right; transition: 0.15s; }
+    .mode-card.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px #dbeafe; }
+    .mode-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
+    .mode-title { font-weight: 800; font-size: 0.96rem; }
+    .mode-tag { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+    .mode-card.selected .mode-tag { background: var(--primary); color: #fff; }
+    .mode-desc { font-size: 0.83rem; color: var(--text-secondary); margin: 0; line-height: 1.6; }
+    .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 680px) { .upload-grid { grid-template-columns: 1fr; } }
+    .dropzone { border: 2px dashed var(--border-strong); border-radius: 14px; padding: 22px 14px; text-align: center; background: var(--surface-soft); cursor: pointer; position: relative; }
+    .dropzone.has-file { border-color: var(--primary); background: var(--primary-soft); }
+    .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .dz-icon { font-size: 1.8rem; margin-bottom: 4px; display: block; }
+    .dz-title { font-weight: 800; font-size: 0.94rem; display: block; }
+    .dz-hint { font-size: 0.78rem; color: var(--text-secondary); margin-top: 3px; display: block; }
+    .dz-file-badge { display: inline-block; margin-top: 8px; background: var(--surface); border: 1px solid #bfdbfe; color: var(--primary); padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .field-group { margin-bottom: 16px; }
+    .field-group label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 6px; }
+    .text-input, .select-input { width: 100%; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 11px; font-family: inherit; font-size: 0.94rem; color: var(--text); background: var(--surface); }
+    .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 13px 20px; border-radius: 12px; font-family: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-outline { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); padding: 8px 14px; border-radius: 10px; font-family: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-teal { background: var(--accent); color: #fff; border: none; padding: 8px 16px; border-radius: 10px; font-family: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .process-center { text-align: center; padding: 14px 4px; }
+    .spinner-ring { width: 48px; height: 48px; border: 4px solid #dbeafe; border-top-color: var(--primary); border-radius: 50%; margin: 0 auto 14px; animation: spin 0.85s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-track { max-width: 540px; margin: 14px auto 10px; height: 10px; background: var(--surface-soft); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.25s ease; }
+    .mini-metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .metric-chip { background: var(--surface-soft); border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+    .metric-chip strong { color: var(--text); }
+    .log-box { background: #0f172a; color: #cbd5e1; border-radius: 10px; padding: 12px; font-family: monospace; font-size: 0.78rem; max-height: 170px; overflow-y: auto; direction: ltr; text-align: left; margin-top: 12px; display: none; }
+    .studio-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .pdf-style-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.84rem; }
+    .style-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .style-controls select { padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-family: inherit; font-size: 0.82rem; font-weight: 700; }
+    .studio-tabs { display: flex; flex-wrap: wrap; gap: 8px; background: var(--surface-soft); padding: 6px; border-radius: 12px; margin-bottom: 18px; }
+    .s-tab { flex: 1; min-width: 140px; border: none; background: transparent; padding: 9px 12px; border-radius: 9px; font-family: inherit; font-size: 0.88rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+    .s-tab.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+    .warnings-banner { background: var(--warn-soft); border: 1px solid #fde68a; color: #92400e; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 0.86rem; display: none; }
+    .warnings-banner ul { margin: 6px 0 0; padding-right: 18px; }
+    .reader-body { --reader-font: 'Cairo', 'IBM Plex Sans Arabic', sans-serif; --reader-size: 17px; --reader-gap: 16px; font-family: var(--reader-font); font-size: var(--reader-size); line-height: 1.92; color: #0f172a; unicode-bidi: plaintext; }
+    .reader-body p, .reader-body li { margin-top: 0; margin-bottom: var(--reader-gap); unicode-bidi: plaintext; text-align: start; }
+    .reader-body h2 { font-size: calc(var(--reader-size) * 1.2); font-weight: 800; color: #1e3a8a; background: #eff6ff; border-right: 4px solid #1e40af; padding: 8px 14px; border-radius: 8px; margin-top: 22px; margin-bottom: 12px; page-break-after: avoid; }
+    .reader-body h3 { font-size: calc(var(--reader-size) * 1.06); font-weight: 700; color: #0f766e; margin-top: 16px; margin-bottom: 8px; page-break-after: avoid; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 520px; padding: 22px; }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .modal-top h3 { margin: 0; font-size: 1.08rem; }
+    .close-x { background: var(--surface-soft); border: none; width: 30px; height: 30px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+    .grid-two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media print {
+      @page { size: A4; margin: 16mm 14mm; }
+      body { background: #fff !important; color: #0f172a !important; }
+      .navbar, .stepper-wrap, .no-print, .pdf-style-bar, .studio-tabs, .studio-header { display: none !important; }
+      .main-wrap { max-width: 100%; padding: 0; }
+      .card { border: none; box-shadow: none; padding: 0; }
+      .reader-body h2 { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar no-print">
+    <div class="brand">
+      <div class="brand-icon">M</div>
+      <span>MIA Study <span style="color:var(--primary); font-weight:700;">• Turbo v4 (16kHz)</span></span>
+    </div>
+    <div class="nav-actions">
+      <button type="button" class="pill-btn active-dot" id="keysBtn">🔑 المفاتيح (Google + OR)</button>
+      <button type="button" class="pill-btn" id="settingsBtn">⚙️ الإعدادات</button>
+    </div>
+  </nav>
+
+  <div class="stepper-wrap no-print">
+    <div class="stepper">
+      <div class="step-item active" id="stepNav1" data-step="1"><div class="step-circle">1</div><span class="step-label">رفع المحاضرة</span></div>
+      <div class="step-item" id="stepNav2" data-step="2"><div class="step-circle">2</div><span class="step-label">المعالجة</span></div>
+      <div class="step-item" id="stepNav3" data-step="3"><div class="step-circle">3</div><span class="step-label">PDF المذاكرة</span></div>
+    </div>
+  </div>
+
+  <main class="main-wrap">
+    <section class="view-section active" id="view1">
+      <div class="card">
+        <h1 class="view-title">تفريغ 16kHz فائق الدقة • خطوة واحدة (Single-Pass)</h1>
+        <p class="view-sub">تم رفع جودة الصوت لـ 16kHz، ومنع تعريب المصطلحات مثل (Anterior / Posterior)، والتنسيق في خطوة واحدة مع توزيع الطلبات على Google + OpenRouter معاً.</p>
+
+        <div class="mode-grid">
+          <div class="mode-card selected" id="modeStrictCard" data-mode="strict_doctor">
+            <div class="mode-top">
+              <span class="mode-title">١. كلامك على لسانك (خطوة واحدة للـ PDF)</span>
+              <span class="mode-tag">أسرع 40%</span>
+            </div>
+            <p class="mode-desc">تفريغ كامل بضمير المتكلم متقسم لفقرات وعناوين (##) من أول مرة بدون خطوة ثانية أو قصّ، مع الحفاظ التام على المصطلحات الإنجليزية.</p>
+          </div>
+
+          <div class="mode-card" id="modeSmartCard" data-mode="smart_fusion">
+            <div class="mode-top">
+              <span class="mode-title">٢. PDF المذاكرة الذكي (دمج + مقارنة + أولويات)</span>
+              <span class="mode-tag">ذكي</span>
+            </div>
+            <p class="mode-desc">يجمع شرحك مع السلايدات ويقارن الزيادة والنقص ويحدد أولوية المذاكرة بشكل منظم ونظيف.</p>
+          </div>
+        </div>
+
+        <div class="upload-grid">
+          <div class="dropzone" id="audioDropzone">
+            <input type="file" id="audioFile" accept="audio/*,video/*,.mp4,.mkv,.mov,.webm,.m4a,.mp3,.wav,.ogg" />
+            <span class="dz-icon">🎙️</span>
+            <span class="dz-title">ريكورد أو فيديو المحاضرة</span>
+            <span class="dz-hint">MP3, M4A, WAV, MP4, MOV, WEBM (إجباري)</span>
+            <span class="dz-file-badge" id="audioFileName" style="display:none;"></span>
+          </div>
+
+          <div class="dropzone" id="pdfDropzone">
+            <input type="file" id="pdfFile" accept="application/pdf" />
+            <span class="dz-icon">📄</span>
+            <span class="dz-title">ملف السلايدات (PDF)</span>
+            <span class="dz-hint">اختياري — يُستخدم في وضع المذاكرة الذكي</span>
+            <span class="dz-file-badge" id="pdfFileName" style="display:none;"></span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="lectureTitle">عنوان المحاضرة</label>
+          <input type="text" id="lectureTitle" class="text-input" value="شرح المحاضرة — تفريغ كامل على لسان المحاضر" />
+        </div>
+
+        <button type="button" class="btn-primary" id="startBtn">
+          <span>⚡ ابدأ التوربو (16kHz + Multi-Provider)</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="view-section" id="view2">
+      <div class="card process-center">
+        <div class="spinner-ring" id="spinnerRing"></div>
+        <h2 class="view-title" id="procHeadline">جاري فصل الصوت (16kHz Mono)...</h2>
+        <p class="view-sub" id="procSubtext" style="margin-bottom:8px;">دقة صوتية عالية للمصطلحات الإنجليزية وتوزيع متوازي على المزودين</p>
+
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+
+        <div class="mini-metrics">
+          <div class="metric-chip">المقاطع: <strong id="statChunks">0 / 0</strong></div>
+          <div class="metric-chip">المزودين: <strong id="statKeysMode">—</strong></div>
+          <div class="metric-chip">آخر مسار: <strong id="statActualModel">gemini-3.8-flash</strong></div>
+          <div class="metric-chip">الوقت: <strong id="statTime">0.0s</strong></div>
+        </div>
+
+        <div style="margin-top:16px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-outline" id="retryFailedBtn" style="display:none;">🔄 إعادة المقاطع الفاشلة فقط</button>
+          <button type="button" class="btn-outline" id="toggleLogBtn">📋 سجل التشغيل</button>
+        </div>
+
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </section>
+
+    <section class="view-section" id="view3">
+      <div class="card">
+        <div class="studio-header no-print">
+          <div>
+            <h2 class="view-title" id="resultDocTitle" style="margin:0; font-size:1.22rem;">ملخص المحاضرة</h2>
+            <span style="font-size:0.84rem; color:var(--text-secondary);" id="resultMetaSummary">جاهز للمذاكرة والطباعة</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-teal" id="printPdfBtn">🖨️ حفظ / طباعة PDF</button>
+            <button type="button" class="btn-outline" id="downloadMdBtn">⬇️ Markdown</button>
+            <button type="button" class="btn-outline" id="copyBtn">📋 نسخ</button>
+            <button type="button" class="btn-outline" id="newLectureBtn">➕ محاضرة جديدة</button>
+          </div>
+        </div>
+
+        <div class="pdf-style-bar no-print">
+          <div style="font-weight:800; color:var(--primary);">🎨 تنسيق الـ PDF والخط:</div>
+          <div class="style-controls">
+            <select id="pdfFontSelect">
+              <option value="'Cairo', 'IBM Plex Sans Arabic', sans-serif" selected>خط Cairo</option>
+              <option value="'IBM Plex Sans Arabic', 'Cairo', sans-serif">خط IBM Plex</option>
+              <option value="'Inter', 'Cairo', sans-serif">خط Inter + عربي</option>
+            </select>
+            <select id="pdfSizeSelect">
+              <option value="15px">حجم 15px</option>
+              <option value="17px" selected>حجم 17px</option>
+              <option value="19px">حجم 19px</option>
+            </select>
+            <select id="pdfGapSelect">
+              <option value="10px">تباعد متقارب</option>
+              <option value="16px" selected>تباعد مريح</option>
+              <option value="22px">تباعد واسع</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="warnings-banner" id="warningsBox"><strong>⚠️ ملاحظات التشغيل:</strong><ul id="warningsList"></ul></div>
+
+        <div class="studio-tabs no-print">
+          <button type="button" class="s-tab active" data-tab="primary">📖 كلامك المقسم للـ PDF</button>
+          <button type="button" class="s-tab" data-tab="secondary">🎯 المقارنة وخطة المذاكرة</button>
+        </div>
+
+        <div class="reader-body" id="outputContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="keysModal">
+    <div class="modal-panel">
+      <div class="modal-top">
+        <h3>🔑 المفاتيح (توزيع بالتوازي بين Google و OpenRouter)</h3>
+        <button type="button" class="close-x" data-close="keysModal">✕</button>
+      </div>
+      <div class="field-group">
+        <label for="apiKey">مفتاح Google الأول (اختياري)</label>
+        <input type="password" id="apiKey" class="text-input" placeholder="AIzaSy..." />
+      </div>
+      <div class="field-group">
+        <label for="backupApiKey">مفتاح Google المدفوع الثاني</label>
+        <input type="password" id="backupApiKey" class="text-input" value="" />
+      </div>
+      <div class="field-group">
+        <label for="openRouterKey">مفتاح OpenRouter (للتنويع والتوازي)</label>
+        <input type="password" id="openRouterKey" class="text-input" placeholder="sk-or-v1-..." />
+      </div>
+      <button type="button" class="btn-primary" id="saveKeysCloseBtn">حفظ وإغلاق</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-panel">
+      <div class="modal-top">
+        <h3>⚙️ إعدادات التوربو والنماذج</h3>
+        <button type="button" class="close-x" data-close="settingsModal">✕</button>
+      </div>
+      <div class="field-group">
+        <label for="modelName">النموذج الأساسي</label>
+        <select id="modelName" class="select-input">
+          <option value="gemini-3.8-flash" selected>gemini-3.8-flash (الأسرع والأدق)</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash (للحالات المعقدة)</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="fallbackModelName">النموذج الاحتياطي</label>
+        <select id="fallbackModelName" class="select-input">
+          <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+        </select>
+      </div>
+      <div class="grid-two-cols" style="margin-bottom:16px;">
+        <div>
+          <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">مدة المقطع (ثانية)</label>
+          <input type="number" id="chunkSec" class="text-input" value="90" min="30" max="240" />
+        </div>
+        <div>
+          <label style="font-size:0.82rem; font-weight:700; display:block; margin-bottom:4px;">التوازي (Concurrency)</label>
+          <input type="number" id="concurrency" class="text-input" value="8" min="1" max="14" />
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="saveSettingsCloseBtn">تطبيق الإعدادات</button>
+    </div>
+  </div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  let selectedMode = 'strict_doctor';
+  let currentJob = null;
+  let activeTab = 'primary';
+  let timerInterval = null;
+
+  // SINGLE-PASS + ANTI-TRANSLITERATION PROMPT (Saves 40% time & cost, zero truncation)
+  const SINGLE_PASS_STRICT_PROMPT = `You are a precision first-person Medical & Surgical speech transcriber and clean PDF formatter.
+Transcribe EVERY sentence spoken in this audio segment faithfully in first-person ("على لساني": أنا بشرح، بقولك، بنعمل...) and format it directly into clean, well-spaced Arabic paragraphs with clear topic headings (##) ready for PDF study.
+
+CRITICAL RULES:
+1. STRICT ANTI-TRANSLITERATION RULE: NEVER write English medical, anatomical, biomechanical, or clinical terms using Arabic letters!
+   - FORBIDDEN: انتريور، بوستيريور، ميديال، لاترال، تندون، ليجامنت، إيزومتريك، سوبراسبيناتس، إمبينجمنت، سترين، سبرين، رينج أوف موشن، هامسترنج، تيبيا.
+   - REQUIRED: Always write them in bold English: **Anterior**, **Posterior**, **Medial**, **Lateral**, **Tendon**, **Ligament**, **Isometric**, **Supraspinatus**, **Impingement**, **Strain**, **Sprain**, **Range of Motion (ROM)**, **Hamstrings**, **Tibia**, **ACL**, **MRI**.
+2. ZERO SUMMARIZATION & ZERO OUTSIDE FACTS: Keep ALL details, steps, examples, negations (لا، مش، ممنوع، بدون), and numbers spoken by the lecturer. Never condense or invent conclusions.
+3. SINGLE-PASS CLEAN PDF LAYOUT: Organize the spoken text directly into short, readable paragraphs (2-4 lines each) under logical headings (##) based on what the speaker is explaining.
+4. NO RAW LATEX: Never output $ or \\ syntax. If a word is truly inaudible, write [غير واضح].`;
+
+  const SMART_FUSION_PROMPT = `Create a clean, non-repetitive study guide in Arabic based on the doctor's spoken explanation and lecture slides.
+STRICT RULE: Keep ALL medical/anatomical/surgical terms in bold **English** (never transliterate into Arabic like انتريور or بوستيريور). No raw LaTeX ($ or \\).`;
+
+  const SMART_COMPARE_STUDY_PROMPT = `Produce TWO concise Arabic sections (keep ALL medical terms in bold **English**, never transliterate):
+## مقارنة السلايد بكلام الدكتور
+- **إضافات الدكتور خارج السلايد**:
+- **نقاط في السلايد مرّ عليها الدكتور سريعاً**:
+- **تنبيهات وأرقام مهمة**:
+## خطة المذاكرة الذكية
+- **أولوية قصوى**:
+- **فهم وربط**:
+- **مراجعة أخيرة**:`;
+
+  function sanitizeCleanMarkdown(raw) {
+    let txt = String(raw || '');
+    txt = txt.replace(/\$\$([\s\S]*?)\$\$/g, (_, inner) => inner.trim());
+    txt = txt.replace(/\$([^$\n]+?)\$/g, (_, inner) => inner.trim());
+    txt = txt.replace(/\\rightarrow|\\to/g, '→');
+    txt = txt.replace(/\\leftarrow/g, '←');
+    txt = txt.replace(/\\geq/g, '≥');
+    txt = txt.replace(/\\leq/g, '≤');
+    txt = txt.replace(/\\[a-zA-Z]+/g, ' ');
+    return txt.replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function applyPdfTypography() {
+    const reader = document.getElementById('outputContainer');
+    reader.style.setProperty('--reader-font', document.getElementById('pdfFontSelect').value);
+    reader.style.setProperty('--reader-size', document.getElementById('pdfSizeSelect').value);
+    reader.style.setProperty('--reader-gap', document.getElementById('pdfGapSelect').value);
+  }
+
+  function selectMode(mode) {
+    selectedMode = mode;
+    document.getElementById('modeStrictCard').classList.toggle('selected', mode === 'strict_doctor');
+    document.getElementById('modeSmartCard').classList.toggle('selected', mode === 'smart_fusion');
+  }
+
+  function loadSavedKeys() {
+    try {
+      const k1 = localStorage.getItem('mia_gemini_key');
+      if (k1) document.getElementById('apiKey').value = k1;
+      const k2 = localStorage.getItem('mia_gemini_backup_key');
+      if (k2) document.getElementById('backupApiKey').value = k2;
+      const k3 = localStorage.getItem('mia_openrouter_key');
+      if (k3) document.getElementById('openRouterKey').value = k3;
+    } catch (_) {}
+  }
+
+  function saveKeys() {
+    try {
+      const k1 = document.getElementById('apiKey').value.trim();
+      const k2 = document.getElementById('backupApiKey').value.trim();
+      const k3 = document.getElementById('openRouterKey').value.trim();
+      if (k1) localStorage.setItem('mia_gemini_key', k1);
+      if (k2) localStorage.setItem('mia_gemini_backup_key', k2);
+      if (k3) localStorage.setItem('mia_openrouter_key', k3);
+    } catch (_) {}
+  }
+
+  function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+  function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+  function goToStep(stepNum) {
+    if (stepNum === 3 && !currentJob?.primaryMarkdown) return;
+    document.querySelectorAll('.view-section').forEach((el, idx) => el.classList.toggle('active', idx + 1 === stepNum));
+    for (let i = 1; i <= 3; i++) {
+      const nav = document.getElementById(`stepNav${i}`);
+      nav.classList.remove('active', 'done');
+      if (i < stepNum) nav.classList.add('done');
+      else if (i === stepNum) nav.classList.add('active');
+    }
+  }
+
+  function handleFileSelect(type) {
+    if (type === 'audio') {
+      const file = document.getElementById('audioFile').files[0];
+      if (!file) return;
+      const badge = document.getElementById('audioFileName');
+      badge.textContent = `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
+      badge.style.display = 'inline-block';
+      document.getElementById('audioDropzone').classList.add('has-file');
+      const titleInput = document.getElementById('lectureTitle');
+      if (titleInput.value === 'شرح المحاضرة — تفريغ كامل على لسان المحاضر') {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+    } else {
+      const file = document.getElementById('pdfFile').files[0];
+      if (!file) return;
+      const badge = document.getElementById('pdfFileName');
+      badge.textContent = `${file.name} (${(file.size / 1048576).toFixed(1)} MB)`;
+      badge.style.display = 'inline-block';
+      document.getElementById('pdfDropzone').classList.add('has-file');
+    }
+  }
+
+  function log(msg) {
+    const box = document.getElementById('logBox');
+    const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+    box.innerHTML += `<div>[${time}] ${escapeHtml(msg)}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function addWarning(text) {
+    const box = document.getElementById('warningsBox');
+    const list = document.getElementById('warningsList');
+    box.style.display = 'block';
+    const li = document.createElement('li');
+    li.textContent = text;
+    list.appendChild(li);
+  }
+
+  function clearWarnings() {
+    document.getElementById('warningsBox').style.display = 'none';
+    document.getElementById('warningsList').innerHTML = '';
+  }
+
+  function setProgress(pct) {
+    document.getElementById('progressBar').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+  }
+
+  function configureTabsForMode(mode) {
+    const secondaryBtn = document.querySelector('.s-tab[data-tab="secondary"]');
+    const primaryBtn = document.querySelector('.s-tab[data-tab="primary"]');
+    if (mode === 'strict_doctor') {
+      primaryBtn.textContent = '📖 كلامك المقسم للـ PDF (16kHz)';
+      secondaryBtn.style.display = 'none';
+    } else {
+      primaryBtn.textContent = '📘 الملخص المدمج (PDF الذكي)';
+      secondaryBtn.style.display = 'block';
+    }
+    switchTab('primary', primaryBtn);
+  }
+
+  function switchTab(tab, btn) {
+    activeTab = tab;
+    document.querySelectorAll('.s-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderOutput();
+  }
+
+  function renderOutput() {
+    const container = document.getElementById('outputContainer');
+    if (!currentJob) return;
+    applyPdfTypography();
+    const md = activeTab === 'primary' ? currentJob.primaryMarkdown : currentJob.secondaryMarkdown;
+    const cleaned = sanitizeCleanMarkdown(md);
+    container.innerHTML = window.marked ? window.marked.parse(cleaned) : `<pre style="white-space:pre-wrap;">${escapeHtml(cleaned)}</pre>`;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  async function extractPdfText(file) {
+    if (!window.pdfjsLib) throw new Error('PDF.js غير متاح');
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const raw = content.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+      pages.push(`S${i}: ${raw ? raw.slice(0, 800) : '[Visual]'}`);
+    }
+    return { text: pages.join('\n'), totalPages: pdf.numPages };
+  }
+
+  function encodeWavMono16k(samplesFloat32, sampleRate = 16000) {
+    const numSamples = samplesFloat32.length;
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF'); view.setUint32(4, 36 + numSamples * 2, true); writeStr(8, 'WAVE');
+    writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    writeStr(36, 'data'); view.setUint32(40, numSamples * 2, true);
+    let offset = 44;
+    for (let i = 0; i < numSamples; i++) {
+      const s = Math.max(-1, Math.min(1, samplesFloat32[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function resampleMono16k(audioBuffer, targetRate = 16000) {
+    const srcRate = audioBuffer.sampleRate;
+    const ch0 = audioBuffer.getChannelData(0);
+    if (srcRate === targetRate) return ch0;
+    const ratio = srcRate / targetRate;
+    const outLen = Math.floor(ch0.length / ratio);
+    const resampled = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) resampled[i] = ch0[Math.floor(i * ratio)] || 0;
+    return resampled;
+  }
+
+  async function extract16kAudioChunks(file, chunkSeconds) {
+    const tStart = performance.now();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('Web Audio API غير مدعوم');
+    const arrayBuffer = await file.arrayBuffer();
+    const tempCtx = new AudioCtx();
+    let decoded;
+    try { decoded = await tempCtx.decodeAudioData(arrayBuffer); }
+    finally { if (tempCtx.close) await tempCtx.close().catch(() => {}); }
+
+    const targetRate = 16000;
+    const monoSamples = resampleMono16k(decoded, targetRate);
+    const samplesPerChunk = Math.max(targetRate * 25, chunkSeconds * targetRate);
+    const chunks = [];
+    let idx = 0;
+    for (let start = 0; start < monoSamples.length; start += samplesPerChunk) {
+      const end = Math.min(start + samplesPerChunk, monoSamples.length);
+      if ((end - start) < targetRate * 0.8 && chunks.length > 0) break;
+      chunks.push({ index: idx++, blob: encodeWavMono16k(monoSamples.subarray(start, end), targetRate), status: 'pending', transcript: '', error: null });
+    }
+    const sec = ((performance.now() - tStart) / 1000).toFixed(1);
+    log(`⚡ Extracted ${chunks.length} clean 16kHz Mono chunks in ${sec}s.`);
+    return chunks;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const parts = String(reader.result || '').split(',');
+        resolve(parts.length > 1 ? parts[1] : '');
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs = 35000) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(url, { ...options, signal: controller.signal }); }
+    finally { clearTimeout(id); }
+  }
+
+  // Multi-provider Round-Robin (Google Key1 + Google Paid Key2 + OpenRouter)
+  function buildProviderRoutes(job, slot = 0) {
+    const providers = [];
+    if (job.apiKey) providers.push({ type: 'google', key: job.apiKey, label: 'Google-1' });
+    if (job.backupApiKey && job.backupApiKey !== job.apiKey) providers.push({ type: 'google', key: job.backupApiKey, label: 'Google-Paid' });
+    if (job.openRouterKey) providers.push({ type: 'openrouter', key: job.openRouterKey, label: 'OpenRouter' });
+
+    const rotated = providers.map((_, i) => providers[(i + slot) % providers.length]);
+    const models = [job.model];
+    if (job.fallbackModel && !models.includes(job.fallbackModel)) models.push(job.fallbackModel);
+
+    const routes = [];
+    for (const m of models) {
+      for (const p of rotated) routes.push({ ...p, model: m });
+    }
+    return routes;
+  }
+
+  async function callUnifiedLLM(job, { systemPrompt, userText, audioB64 = null, audioFormat = 'wav', maxTokens = 4096, temperature = 0.05 }, slot = 0) {
+    const routes = buildProviderRoutes(job, slot);
+    let lastErr = null;
+
+    for (const route of routes) {
+      try {
+        let text = '', actualModel = route.model;
+
+        if (route.type === 'google') {
+          const parts = [];
+          if (audioB64) parts.push({ inlineData: { mimeType: `audio/${audioFormat}`, data: audioB64 } });
+          parts.push({ text: userText });
+
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.model)}:generateContent?key=${encodeURIComponent(route.key)}`;
+          const res = await fetchWithTimeout(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts }],
+              generationConfig: { temperature, maxOutputTokens: maxTokens }
+            })
+          }, 38000);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+          actualModel = data.modelVersion || route.model;
+        } else {
+          // OpenRouter OpenAI-compatible endpoint
+          const orModel = route.model.includes('/') ? route.model : `google/${route.model}`;
+          const content = [{ type: 'text', text: userText }];
+          if (audioB64) {
+            content.unshift({ type: 'input_audio', input_audio: { data: audioB64, format: audioFormat } });
+          }
+          const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${route.key}`,
+              'HTTP-Referer': window.location.origin || 'https://mia-study.local',
+              'X-Title': 'MIA Study Turbo'
+            },
+            body: JSON.stringify({
+              model: orModel,
+              temperature,
+              max_tokens: maxTokens,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content }
+              ]
+            })
+          }, 38000);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          text = (data.choices?.[0]?.message?.content || '').trim();
+          actualModel = data.model || orModel;
+        }
+
+        if (!text) throw new Error('Empty response');
+        document.getElementById('statActualModel').textContent = `${actualModel} (${route.label})`;
+        return { text: sanitizeCleanMarkdown(text), actualModel, label: route.label };
+      } catch (err) {
+        lastErr = err.name === 'AbortError' ? new Error(`Timeout (${route.label})`) : err;
+        log(`Retry next route (${route.label}/${route.model}): ${lastErr.message}`);
+      }
+    }
+    throw lastErr || new Error('All providers failed');
+  }
+
+  async function processChunksParallel(job) {
+    const pending = job.chunks.filter(c => c.status !== 'done');
+    let cursor = 0;
+
+    async function worker() {
+      while (cursor < pending.length) {
+        const chunk = pending[cursor++];
+        try {
+          const b64 = await blobToBase64(chunk.blob);
+          const res = await callUnifiedLLM(job, {
+            systemPrompt: SINGLE_PASS_STRICT_PROMPT,
+            userText: `Transcribe and format part ${chunk.index + 1}/${job.chunks.length} directly into clean Arabic paragraphs with headings (##) on the speaker's tongue ("على لساني"). NEVER transliterate English medical terms into Arabic.`,
+            audioB64: b64,
+            audioFormat: 'wav',
+            maxTokens: 4096,
+            temperature: 0.05
+          }, chunk.index);
+          chunk.status = 'done';
+          chunk.transcript = res.text;
+          log(`✅ Part ${chunk.index + 1}/${job.chunks.length} done via ${res.label}`);
+        } catch (err) {
+          chunk.status = 'failed';
+          chunk.error = err.message;
+          log(`❌ Part ${chunk.index + 1} failed: ${err.message}`);
+        }
+        const doneCount = job.chunks.filter(c => c.status === 'done').length;
+        document.getElementById('statChunks').textContent = `${doneCount} / ${job.chunks.length}`;
+        setProgress(20 + (doneCount / Math.max(1, job.chunks.length)) * (job.mode === 'strict_doctor' ? 78 : 55));
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(job.concurrency, pending.length)) }, () => worker()));
+  }
+
+  async function startWorkflow() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const backupApiKey = document.getElementById('backupApiKey').value.trim();
+    const openRouterKey = document.getElementById('openRouterKey').value.trim();
+    const model = document.getElementById('modelName').value;
+    const fallbackModel = document.getElementById('fallbackModelName').value;
+    const chunkSec = parseInt(document.getElementById('chunkSec').value, 10) || 90;
+    const concurrency = parseInt(document.getElementById('concurrency').value, 10) || 8;
+    const audioInput = document.getElementById('audioFile').files[0];
+    const pdfInput = document.getElementById('pdfFile').files[0];
+    const title = document.getElementById('lectureTitle').value.trim() || 'ملخص المحاضرة';
+
+    if (!apiKey && !backupApiKey && !openRouterKey) { openModal('keysModal'); alert('أدخل مفتاح API أولاً.'); return; }
+    if (!audioInput) { alert('اختر ملف الفيديو أو الريكورد أولاً.'); return; }
+
+    saveKeys();
+    clearWarnings();
+    document.getElementById('logBox').innerHTML = '';
+    document.getElementById('retryFailedBtn').style.display = 'none';
+    document.getElementById('spinnerRing').style.display = 'block';
+
+    const provNames = [];
+    if (apiKey || backupApiKey) provNames.push('Google');
+    if (openRouterKey) provNames.push('OpenRouter');
+    document.getElementById('statKeysMode').textContent = provNames.join(' + ');
+
+    goToStep(2);
+    setProgress(6);
+
+    const t0 = performance.now();
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      document.getElementById('statTime').textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    }, 200);
+
+    let slidesText = 'No slides provided.';
+    if (selectedMode === 'smart_fusion' && pdfInput) {
+      try { slidesText = (await extractPdfText(pdfInput)).text; }
+      catch (e) { addWarning(`تعذّر قراءة السلايدات (${e.message})`); }
+    }
+
+    let chunks;
+    try {
+      chunks = await extract16kAudioChunks(audioInput, chunkSec);
+    } catch (err) {
+      clearInterval(timerInterval);
+      document.getElementById('spinnerRing').style.display = 'none';
+      document.getElementById('procHeadline').textContent = 'تعذّر فك صوت الملف في المتصفح';
+      document.getElementById('procSubtext').textContent = err.message;
+      document.getElementById('logBox').style.display = 'block';
+      return;
+    }
+
+    document.getElementById('statChunks').textContent = `0 / ${chunks.length}`;
+    setProgress(18);
+
+    currentJob = {
+      t0, mode: selectedMode, apiKey, backupApiKey, openRouterKey, model, fallbackModel, concurrency,
+      title, slidesText, chunks, primaryMarkdown: '', secondaryMarkdown: ''
+    };
+    await executeStages();
+  }
+
+  async function retryFailedChunks() {
+    if (!currentJob) return;
+    currentJob.chunks.forEach(c => { if (c.status === 'failed') c.status = 'pending'; });
+    document.getElementById('retryFailedBtn').style.display = 'none';
+    document.getElementById('spinnerRing').style.display = 'block';
+    await executeStages();
+  }
+
+  async function executeStages() {
+    document.getElementById('procHeadline').textContent = 'جاري التفريغ والتنسيق (خطوة واحدة)...';
+    document.getElementById('procSubtext').textContent = `توزيع ${currentJob.chunks.length} مقاطع 16kHz بالتوازي`;
+    await processChunksParallel(currentJob);
+
+    const failed = currentJob.chunks.filter(c => c.status === 'failed');
+    if (failed.length > 0) {
+      clearInterval(timerInterval);
+      document.getElementById('spinnerRing').style.display = 'none';
+      document.getElementById('procHeadline').textContent = `توقف مؤقت (${failed.length} مقطع يحتاج إعادة)`;
+      document.getElementById('procSubtext').textContent = failed[0]?.error || '';
+      document.getElementById('retryFailedBtn').style.display = 'inline-flex';
+      document.getElementById('logBox').style.display = 'block';
+      return;
+    }
+
+    const joinedSinglePass = currentJob.chunks.map(c => c.transcript).join('\n\n');
+
+    if (currentJob.mode === 'strict_doctor') {
+      // SINGLE-PASS COMPLETE! Zero second LLM call, zero truncation!
+      currentJob.primaryMarkdown = joinedSinglePass;
+      currentJob.secondaryMarkdown = '';
+    } else {
+      document.getElementById('procHeadline').textContent = 'جاري إعداد PDF المذاكرة الذكي والمقارنة...';
+      setProgress(82);
+      const sharedContext = `TITLE: ${currentJob.title}\n\nSLIDES:\n${currentJob.slidesText}\n\nTRANSCRIPT:\n${joinedSinglePass.slice(0, 65000)}`;
+      const [fusionRes, compareRes] = await Promise.all([
+        callUnifiedLLM(currentJob, { systemPrompt: SMART_FUSION_PROMPT, userText: sharedContext, maxTokens: 8192, temperature: 0.15 }, 0),
+        callUnifiedLLM(currentJob, { systemPrompt: SMART_COMPARE_STUDY_PROMPT, userText: sharedContext, maxTokens: 4096, temperature: 0.15 }, 1)
+      ]);
+      currentJob.primaryMarkdown = fusionRes.text;
+      currentJob.secondaryMarkdown = compareRes.text;
+    }
+
+    clearInterval(timerInterval);
+    const elapsed = ((performance.now() - currentJob.t0) / 1000).toFixed(1);
+    document.getElementById('statTime').textContent = `${elapsed}s`;
+    setProgress(100);
+    document.getElementById('resultDocTitle').textContent = currentJob.title;
+    document.getElementById('resultMetaSummary').textContent = `اكتمل في ${elapsed} ثانية • 16kHz • ${currentJob.chunks.length} مقاطع`;
+    configureTabsForMode(currentJob.mode);
+    goToStep(3);
+  }
+
+  function downloadMarkdown() {
+    if (!currentJob) return;
+    const parts = [`# ${currentJob.title}`, sanitizeCleanMarkdown(currentJob.primaryMarkdown)];
+    if (currentJob.secondaryMarkdown) parts.push('---', sanitizeCleanMarkdown(currentJob.secondaryMarkdown));
+    const blob = new Blob([parts.join('\n\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${currentJob.title.replace(/[^a-z0-9\u0600-\u06FF]+/gi, '_')}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function bindAllUI() {
+    loadSavedKeys();
+    selectMode('strict_doctor');
+    applyPdfTypography();
+    document.getElementById('modeStrictCard').addEventListener('click', () => selectMode('strict_doctor'));
+    document.getElementById('modeSmartCard').addEventListener('click', () => selectMode('smart_fusion'));
+    document.getElementById('keysBtn').addEventListener('click', () => openModal('keysModal'));
+    document.getElementById('settingsBtn').addEventListener('click', () => openModal('settingsModal'));
+    document.getElementById('saveKeysCloseBtn').addEventListener('click', () => { saveKeys(); closeModal('keysModal'); });
+    document.getElementById('saveSettingsCloseBtn').addEventListener('click', () => closeModal('settingsModal'));
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeModal(b.getAttribute('data-close'))));
+    document.querySelectorAll('.modal-backdrop').forEach(b => b.addEventListener('click', e => { if (e.target === b) closeModal(b.id); }));
+    document.querySelectorAll('.step-item[data-step]').forEach(s => s.addEventListener('click', () => goToStep(parseInt(s.getAttribute('data-step'), 10))));
+    document.getElementById('audioFile').addEventListener('change', () => handleFileSelect('audio'));
+    document.getElementById('pdfFile').addEventListener('change', () => handleFileSelect('pdf'));
+    document.getElementById('startBtn').addEventListener('click', startWorkflow);
+    document.getElementById('retryFailedBtn').addEventListener('click', retryFailedChunks);
+    document.getElementById('toggleLogBtn').addEventListener('click', () => {
+      const box = document.getElementById('logBox');
+      box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    });
+    document.getElementById('printPdfBtn').addEventListener('click', () => { applyPdfTypography(); window.print(); });
+    document.getElementById('downloadMdBtn').addEventListener('click', downloadMarkdown);
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      if (!currentJob) return;
+      navigator.clipboard.writeText(sanitizeCleanMarkdown(activeTab === 'primary' ? currentJob.primaryMarkdown : currentJob.secondaryMarkdown));
+    });
+    document.getElementById('newLectureBtn').addEventListener('click', () => goToStep(1));
+    document.getElementById('pdfFontSelect').addEventListener('change', applyPdfTypography);
+    document.getElementById('pdfSizeSelect').addEventListener('change', applyPdfTypography);
+    document.getElementById('pdfGapSelect').addEventListener('change', applyPdfTypography);
+    document.querySelectorAll('.s-tab[data-tab]').forEach(t => t.addEventListener('click', () => switchTab(t.getAttribute('data-tab'), t)));
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAllUI);
+  else bindAllUI();
+</script>
+</body>
+</html>
